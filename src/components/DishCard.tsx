@@ -20,6 +20,7 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<{ text: string; source: InferenceSource } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const isSaved = saved.some((item) => item.id === dish.id);
   const allergenNames = [...new Set(dish.matched.map((match) => match.allergen))];
@@ -57,14 +58,19 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
   };
 
   const save = async () => {
-    await toggleSaved({
-      id: dish.id,
-      name: dish.name,
-      cuisine: cuisineLabel,
-      risk: dish.risk,
-      notes: dish.description,
-      createdAt: Date.now()
-    });
+    setSaving(true);
+    try {
+      await toggleSaved({
+        id: dish.id,
+        name: dish.name,
+        cuisine: cuisineLabel,
+        risk: dish.risk,
+        notes: dish.description,
+        createdAt: Date.now()
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -200,8 +206,13 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
           ) : null}
 
           <div className="row-between" style={{ marginTop: 14 }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => void save()}>
-              <Bookmark fill={isSaved ? "currentColor" : "none"} />
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={saving}
+              onClick={() => void save()}
+            >
+              {saving ? <span className="spinner" /> : <Bookmark fill={isSaved ? "currentColor" : "none"} />}
               {isSaved ? "Saved" : "Save this dish"}
             </button>
           </div>

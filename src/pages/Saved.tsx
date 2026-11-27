@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, ScanLine, Trash2 } from "lucide-react";
 import { RiskBadge } from "../components/badges";
@@ -7,6 +8,7 @@ import { useApp } from "../state/AppProvider";
 
 export function SavedPage() {
   const { saved, removeSaved } = useApp();
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   return (
     <div className="stack" style={{ gap: 22 }}>
@@ -64,9 +66,13 @@ export function SavedPage() {
                 type="button"
                 className="icon-btn"
                 aria-label={`Remove ${dish.name}`}
-                onClick={() => void removeSaved(dish.id)}
+                disabled={removingId === dish.id}
+                onClick={() => {
+                  setRemovingId(dish.id);
+                  void removeSaved(dish.id).finally(() => setRemovingId(null));
+                }}
               >
-                <Trash2 />
+                {removingId === dish.id ? <span className="spinner" /> : <Trash2 />}
               </button>
             </div>
           ))}

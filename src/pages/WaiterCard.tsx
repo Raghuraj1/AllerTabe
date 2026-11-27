@@ -56,24 +56,32 @@ export function WaiterCardPage() {
     setSharedUrl(null);
 
     void (async () => {
-      const result = await runWaiterCard({
-        language,
-        languageLabel: meta.label,
-        profile,
-        device,
-        online,
-        config,
-        destination: undefined
-      });
-      if (cancelled || ticket !== latest.current) return;
-      setGenerated({
-        card: result.data,
-        source: result.source,
-        model: result.model,
-        warnings: result.warnings,
-        planReason: result.plan.reason
-      });
-      setBusy(false);
+      try {
+        const result = await runWaiterCard({
+          language,
+          languageLabel: meta.label,
+          profile,
+          device,
+          online,
+          config,
+          destination: undefined
+        });
+        if (cancelled || ticket !== latest.current) return;
+        setGenerated({
+          card: result.data,
+          source: result.source,
+          model: result.model,
+          warnings: result.warnings,
+          planReason: result.plan.reason
+        });
+        if (result.warnings.length) notify(result.warnings[0], "warning");
+      } catch (error) {
+        if (cancelled || ticket !== latest.current) return;
+        notify(error instanceof Error ? error.message : "Could not generate the card. Try again.", "error");
+      } finally {
+        if (cancelled || ticket !== latest.current) return;
+        setBusy(false);
+      }
     })();
 
     return () => {
@@ -181,6 +189,7 @@ export function WaiterCardPage() {
                   type="button"
                   className="lang"
                   aria-pressed={language === option.code}
+                  disabled={busy}
                   onClick={() => setLanguage(option.code)}
                 >
                   <strong>{option.label}</strong>

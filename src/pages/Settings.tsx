@@ -25,12 +25,14 @@ import {
   isFirebaseConfigured
 } from "../ai/firebase";
 import { useApp } from "../state/AppProvider";
+import type { PrivacyMode } from "../domain/types";
 
 const FLAG = "chrome://flags/#prompt-api-for-gemini-nano-multimodal-input";
 
 export function SettingsPage() {
   const {
     profile,
+    updateProfile,
     config,
     live,
     device,
@@ -51,6 +53,7 @@ export function SettingsPage() {
   } = useApp();
 
   const [confirmReset, setConfirmReset] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const appCheckKey = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
   const initError = firebaseInitError();
   const warnings = firebaseWarnings();
@@ -61,10 +64,10 @@ export function SettingsPage() {
       <header className="page-head">
         <div>
           <div className="eyebrow">Settings</div>
-          <h1>Runtime &amp; data.</h1>
+          <h1>Settings</h1>
           <p className="lede small" style={{ marginTop: 8 }}>
-            Exactly what this build is doing: which model, where it ran, what is stored, and how to
-            wipe it.
+            Your privacy mode, account, device model, and data. Tap Advanced for the technical
+            details behind Firebase and AI Logic.
           </p>
         </div>
         <span className={`chip ${live ? "chip-forest" : "chip-saffron"}`}>
@@ -78,58 +81,104 @@ export function SettingsPage() {
           <section className="card card-pad">
             <div className="card-head">
               <div>
-                <div className="card-title">Firebase &amp; AI Logic</div>
-                <div className="card-note">Hybrid inference, App Check, Remote Config.</div>
+                <div className="card-title">Privacy mode</div>
+                <div className="card-note">
+                  How AllerTable decides where a menu is read.
+                </div>
               </div>
-              <Database size={18} style={{ color: "var(--ink-3)" }} />
+              <ShieldCheck size={18} style={{ color: "var(--ink-3)" }} />
+            </div>
+
+            <div className="stack-sm">
+              {[
+                {
+                  id: "balanced",
+                  title: "Balanced",
+                  body: "Photos and short menus stay on-device. Long or foreign menus fall back to the cloud."
+                },
+                {
+                  id: "strict",
+                  title: "Strictly local",
+                  body: "Never call the cloud. If the on-device model is unavailable, AllerTable uses local rules only."
+                },
+                {
+                  id: "cloud",
+                  title: "Best quality",
+                  body: "Prefer the cloud model for difficult menus. Only menu text and allergen names are sent."
+                }
+              ].map((option) => {
+                const active = profile.privacyMode === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`allergen ${active ? "is-on" : ""}`}
+                    aria-pressed={active}
+                    style={{ padding: "12px 14px", textAlign: "left", width: "100%" }}
+                    onClick={() => void updateProfile({ privacyMode: option.id as PrivacyMode })}
+                  >
+                    <span className="allergen-label" style={{ justifyContent: "space-between" }}>
+                      <span className="row" style={{ gap: 8 }}>
+                        {option.id === "balanced" ? <ShieldCheck size={16} /> : option.id === "strict" ? <Lock size={16} /> : <Sparkles size={16} />}
+                        {option.title}
+                      </span>
+                      {active ? <Check size={16} /> : null}
+                    </span>
+                    <span className="allergen-sub" style={{ marginTop: 3 }}>
+                      {option.body}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="card card-pad">
+            <div className="card-head">
+              <div>
+                <div className="card-title">Account</div>
+                <div className="card-note">Anonymous by default. Google sign-in is optional.</div>
+              </div>
+              <UserRound size={18} style={{ color: "var(--ink-3)" }} />
             </div>
 
             <dl className="kv">
-              <dt>Project</dt>
-              <dd className="mono">{firebaseConfig.projectId || "—"}</dd>
-              <dt>Firebase config</dt>
-              <dd>{isFirebaseConfigured ? "Present" : "Missing"}</dd>
-              <dt>App Check provider</dt>
-              <dd>{appCheckKey ? "reCAPTCHA Enterprise" : "Debug / not set"}</dd>
-              <dt>Cloud model</dt>
-              <dd className="mono">{config.cloudModel}</dd>
-              <dt>On-device limit</dt>
-              <dd>{config.maxOnDeviceChars.toLocaleString()} chars</dd>
-              <dt>Network</dt>
-              <dd>{online ? "Online" : "Offline"}</dd>
+              <dt>Status</dt>
+              <dd>{!authReady ? "Starting…" : uid ? (anonymous ? "Anonymous session" : "Google account") : "Local only"}</dd>
+              <dt>User ID</dt>
+              <dd className="mono">{uid ? `${uid.slice(0, 10)}…` : "—"}</dd>
+              <dt>Profile sync</dt>
+              <dd>{uid && !anonymous ? "On" : "This device"}</dd>
             </dl>
 
-            {!live ? (
-              <div className="banner banner-warn" style={{ marginTop: 14 }}>
-                <Info />
-                <span>
-                  No Firebase config in this build, so the demo engine answers every request. Add the
-                  six <span className="mono">VITE_FIREBASE_*</span> values and a reCAPTCHA Enterprise
-                  key to switch to live hybrid inference.
-                </span>
-              </div>
-            ) : null}
-
-            {initError ? (
-              <div className="banner banner-danger" style={{ marginTop: 10 }}>
-                <TriangleAlert />
-                <span>Firebase failed to initialise: {initError}. Falling back to local rules.</span>
-              </div>
-            ) : null}
-
-            {warnings.map((warning) => (
-              <div key={warning} className="banner banner-warn" style={{ marginTop: 10 }}>
-                <KeyRound />
-                <span>{warning}</span>
-              </div>
-            ))}
+            <div className="row wrap-row" style={{ marginTop: 14 }}>
+              {!live ? null : anonymous ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void signInGoogle()}
+                  disabled={googleBusy}
+                >
+                  {googleBusy ? <span className="spinner" /> : <ShieldCheck />}
+                  Link a Google account
+                </button>
+              ) : (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => void signOutCurrent()}>
+                  Sign out
+                </button>
+              )}
+            </div>
+            <p className="tiny muted" style={{ marginTop: 10 }}>
+              An anonymous account keeps your trips and saved dishes across reloads. Linking Google
+              keeps them across devices. Nothing is posted publicly.
+            </p>
           </section>
 
           <section className="card card-pad">
             <div className="card-head">
               <div>
                 <div className="card-title">On-device model</div>
-                <div className="card-note">Chrome&apos;s built-in Gemini Nano, driven by Firebase AI Logic.</div>
+                <div className="card-note">Chrome&apos;s built-in Gemini Nano.</div>
               </div>
               <Cpu size={18} style={{ color: "var(--ink-3)" }} />
             </div>
@@ -182,47 +231,6 @@ export function SettingsPage() {
               On-device inference needs Chrome desktop 139+ (or a supported Android build) with the
               Prompt API. Enable it at <span className="mono">{FLAG}</span>. Without it, AllerTable
               uses the cloud model, or local rules when offline.
-            </p>
-          </section>
-
-          <section className="card card-pad">
-            <div className="card-head">
-              <div>
-                <div className="card-title">Account</div>
-                <div className="card-note">Anonymous by default. Google sign-in is optional.</div>
-              </div>
-              <UserRound size={18} style={{ color: "var(--ink-3)" }} />
-            </div>
-
-            <dl className="kv">
-              <dt>Status</dt>
-              <dd>{!authReady ? "Starting…" : uid ? (anonymous ? "Anonymous session" : "Google account") : "Local only"}</dd>
-              <dt>User ID</dt>
-              <dd className="mono">{uid ? `${uid.slice(0, 10)}…` : "—"}</dd>
-              <dt>Profile sync</dt>
-              <dd>{uid && !anonymous ? "On" : "This device"}</dd>
-            </dl>
-
-            <div className="row wrap-row" style={{ marginTop: 14 }}>
-              {!live ? null : anonymous ? (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => void signInGoogle()}
-                  disabled={googleBusy}
-                >
-                  {googleBusy ? <span className="spinner" /> : <ShieldCheck />}
-                  Link a Google account
-                </button>
-              ) : (
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => void signOutCurrent()}>
-                  Sign out
-                </button>
-              )}
-            </div>
-            <p className="tiny muted" style={{ marginTop: 10 }}>
-              An anonymous account keeps your trips and saved dishes across reloads. Linking Google
-              keeps them across devices. Nothing is posted publicly.
             </p>
           </section>
         </div>
@@ -313,6 +321,67 @@ export function SettingsPage() {
               device, and never certifies a dish as safe.
             </p>
           </section>
+        </div>
+      </div>
+
+      <details className="card card-pad" open={advancedOpen}>
+        <summary
+          className="card-title"
+          style={{ cursor: "pointer", display: "list-item", listStyle: "none" }}
+          onClick={() => setAdvancedOpen((v) => !v)}
+        >
+          Advanced
+        </summary>
+        <div className="stack-sm" style={{ marginTop: 14 }}>
+          <section className="card card-pad">
+            <div className="card-head">
+              <div>
+                <div className="card-title">Firebase &amp; AI Logic</div>
+                <div className="card-note">Hybrid inference, App Check, Remote Config.</div>
+              </div>
+              <Database size={18} style={{ color: "var(--ink-3)" }} />
+            </div>
+
+            <dl className="kv">
+              <dt>Project</dt>
+              <dd className="mono">{firebaseConfig.projectId || "—"}</dd>
+              <dt>Firebase config</dt>
+              <dd>{isFirebaseConfigured ? "Present" : "Missing"}</dd>
+              <dt>App Check provider</dt>
+              <dd>{appCheckKey ? "reCAPTCHA Enterprise" : "Debug / not set"}</dd>
+              <dt>Cloud model</dt>
+              <dd className="mono">{config.cloudModel}</dd>
+              <dt>On-device limit</dt>
+              <dd>{config.maxOnDeviceChars.toLocaleString()} chars</dd>
+              <dt>Network</dt>
+              <dd>{online ? "Online" : "Offline"}</dd>
+            </dl>
+
+            {!live ? (
+              <div className="banner banner-warn" style={{ marginTop: 14 }}>
+                <Info />
+                <span>
+                  No Firebase config in this build, so the demo engine answers every request. Add the
+                  six <span className="mono">VITE_FIREBASE_*</span> values and a reCAPTCHA Enterprise
+                  key to switch to live hybrid inference.
+                </span>
+              </div>
+            ) : null}
+
+            {initError ? (
+              <div className="banner banner-danger" style={{ marginTop: 10 }}>
+                <TriangleAlert />
+                <span>Firebase failed to initialise: {initError}. Falling back to local rules.</span>
+              </div>
+            ) : null}
+
+            {warnings.map((warning) => (
+              <div key={warning} className="banner banner-warn" style={{ marginTop: 10 }}>
+                <KeyRound />
+                <span>{warning}</span>
+              </div>
+            ))}
+          </section>
 
           <div className="safety">
             <Lock />
@@ -321,17 +390,8 @@ export function SettingsPage() {
               decide the risk floor, and a model can only add risk.
             </span>
           </div>
-
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => notify("Nothing to refresh — settings are already live.", "info")}
-          >
-            <Info />
-            Why can&apos;t I edit Remote Config here?
-          </button>
         </div>
-      </div>
+      </details>
     </div>
   );
 }

@@ -4,8 +4,6 @@ import {
   ArrowRight,
   Camera,
   Check,
-  ClipboardCheck,
-  Cpu,
   FileText,
   Image as ImageIcon,
   Info,
@@ -14,7 +12,6 @@ import {
   Sparkles,
   X
 } from "lucide-react";
-import { SourceChip } from "../components/Layout";
 import { CUISINES, guessCuisine } from "../domain/cuisines";
 import { SAMPLE_MENUS, buildLongMenu } from "../domain/samples";
 import { buildPlan, runMenuAnalysis } from "../lib/analysis";
@@ -467,72 +464,6 @@ export function Scan() {
           </div>
         </div>
 
-        <aside className="stack">
-          <section className="card card-pad">
-            <div className="row-between" style={{ marginBottom: 12 }}>
-              <div className="card-title">Planned route</div>
-              <SourceChip source={plan.expectedSource} />
-            </div>
-            <dl className="kv">
-              <dt>Mode</dt>
-              <dd>{modeLabel(plan.mode)}</dd>
-              <dt>On-device model</dt>
-              <dd>
-                {device === "available"
-                  ? "Ready"
-                  : device === "unavailable"
-                    ? "Unavailable"
-                    : device === "downloadable"
-                      ? "Downloadable — cloud until set up"
-                      : device}
-              </dd>
-              <dt>Privacy setting</dt>
-              <dd style={{ textTransform: "capitalize" }}>{profile.privacyMode}</dd>
-              <dt>Input size</dt>
-              <dd>{image ? "1 photo" : `${text.length.toLocaleString()} chars`}</dd>
-            </dl>
-            <hr className="divider" />
-            <p className="small muted" style={{ lineHeight: 1.55 }}>
-              {plan.reason}
-            </p>
-          </section>
-
-          <section className="card card-pad">
-            <div className="card-title" style={{ marginBottom: 10 }}>
-              Your allergens
-            </div>
-            <div className="wrap-row" style={{ marginBottom: 12 }}>
-              {profile.allergens.length === 0 ? (
-                <span className="chip chip-saffron">No allergens set</span>
-              ) : (
-                profile.allergens.map((allergen) => (
-                  <span key={allergen.id} className="chip">
-                    {allergen.id.replace("_", " ")}
-                    <span style={{ opacity: 0.6 }}>· {allergen.severity}</span>
-                  </span>
-                ))
-              )}
-            </div>
-            <p className="tiny muted">
-              The model is told your allergens and severity, never your name, contact or history.
-            </p>
-          </section>
-
-          <div className="safety">
-            <ClipboardCheck />
-            <span>
-              <strong>What this cannot tell you:</strong> whether a kitchen actually avoids
-              cross-contact. Use the questions on each dish with a real person.
-            </span>
-          </div>
-
-          {device === "unavailable" && !online ? (
-            <div className="banner banner-warn">
-              <Cpu />
-              <span>Offline with no on-device model: local rules only. Menu text cannot be read.</span>
-            </div>
-          ) : null}
-        </aside>
       </div>
     </div>
   );

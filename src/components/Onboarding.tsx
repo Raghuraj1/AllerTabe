@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Cpu, Lock, ShieldCheck, Sparkles, WifiOff } from "lucide-react";
 import { AllergenEditor } from "./AllergenEditor";
 import { Logo } from "./Logo";
@@ -32,18 +32,34 @@ export const PRIVACY_MODES: Array<{
   }
 ];
 
+const DEFAULT_ALLERGENS: Array<{ id: "peanut" | "shellfish"; severity: "anaphylaxis" | "moderate" }> = [
+  { id: "peanut", severity: "anaphylaxis" },
+  { id: "shellfish", severity: "moderate" }
+];
+
 export function Onboarding() {
   const { profile, updateProfile, device, live, deviceBusy, deviceProgress, enableDevice, notify } = useApp();
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<PrivacyMode>(profile.privacyMode);
+  const [allergens, setAllergens] = useState(profile.allergens);
 
   const summary = useMemo(
-    () => (profile.allergens.length ? formatAllergenList(profile.allergens.map((a) => a.id)) : ""),
-    [profile.allergens]
+    () => (allergens.length ? formatAllergenList(allergens.map((a) => a.id)) : ""),
+    [allergens]
   );
 
+  // Smart defaults: preselect the two most common severe allergies when none are set yet.
+  useEffect(() => {
+    if (allergens.length === 0 && profile.allergens.length === 0) {
+      const seeded = DEFAULT_ALLERGENS.map((a) => ({ id: a.id, severity: a.severity }));
+      setAllergens(seeded);
+      updateProfile({ allergens: seeded });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const finish = () => {
-    updateProfile({ privacyMode: mode, onboardingComplete: true });
+    updateProfile({ privacyMode: mode, allergens, onboardingComplete: true });
     notify("Profile saved. Your allergy list is used only when you analyse a menu.", "success");
   };
 
@@ -67,7 +83,7 @@ export function Onboarding() {
           <Logo size={38} />
           <div>
             <div className="card-title">Welcome to AllerTable</div>
-            <div className="tiny muted">Two steps, then you can scan a menu.</div>
+            <div className="tiny muted">Tell us what to avoid, then scan a menu.</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={skip}>
             Skip
@@ -93,36 +109,37 @@ export function Onboarding() {
             <div className="eyebrow">Step 1 of 2</div>
             <h2 style={{ fontSize: "1.7rem", marginBottom: 8 }}>What must you avoid?</h2>
             <p className="lede small" style={{ marginBottom: 18 }}>
-              Pick the allergens and how serious a reaction can be. This profile is stored on your
+              Peanut and shellfish are preset — change or add to these. Your profile stays on your
               device and is never included in a cloud request.
             </p>
             <AllergenEditor
-              value={profile.allergens}
-              onChange={(allergens) => updateProfile({ allergens })}
+              value={allergens}
+              onChange={(next) => {
+                setAllergens(next);
+                updateProfile({ allergens: next });
+              }}
             />
             <div className="sheet-actions">
               <button
                 type="button"
                 className="btn btn-primary btn-lg"
                 onClick={() => setStep(1)}
-                disabled={profile.allergens.length === 0}
+                disabled={allergens.length === 0}
               >
                 Continue
                 <ArrowRight />
               </button>
               <span className="tiny muted">
-                {profile.allergens.length === 0
-                  ? "Select at least one allergen."
-                  : summary}
+                {allergens.length === 0 ? "Select at least one allergen." : summary}
               </span>
             </div>
           </>
         ) : (
           <>
-            <div className="eyebrow">Step 2 of 2</div>
+            <div className="eyebrow">Step 2 of 2 · optional</div>
             <h2 style={{ fontSize: "1.7rem", marginBottom: 8 }}>How private should menus be?</h2>
             <p className="lede small" style={{ marginBottom: 16 }}>
-              You can change this any time. Strictly local never calls the cloud.
+              You can change this any time in Settings. Strictly local never calls the cloud.
             </p>
 
             <div className="stack-sm">
@@ -185,6 +202,9 @@ export function Onboarding() {
             <div className="sheet-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setStep(0)}>
                 Back
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={finish}>
+                Skip this step
               </button>
               <button type="button" className="btn btn-primary btn-lg" onClick={finish}>
                 Start scanning

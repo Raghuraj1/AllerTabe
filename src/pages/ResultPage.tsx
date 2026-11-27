@@ -15,14 +15,13 @@ import { SourceChip } from "../components/Layout";
 import { PrivacyPanel } from "../components/PrivacyPanel";
 import { ALLERGEN_BY_ID } from "../domain/allergens";
 import { headline } from "../domain/riskEngine";
-import { modeLabel, sourceLabel } from "../core/router";
+import { sourceLabel } from "../core/router";
 import { plural, relativeTime } from "../lib/format";
 import { useApp } from "../state/AppProvider";
-import type { RiskLevel } from "../domain/types";
 
 type Filter = "all" | "danger" | "check" | "clear";
 
-const FILTERS: Array<{ id: Filter; label: string; match: (risk: RiskLevel) => boolean }> = [
+const FILTERS: Array<{ id: Filter; label: string; match: (risk: string) => boolean }> = [
   { id: "all", label: "All dishes", match: () => true },
   { id: "danger", label: "Avoid", match: (risk) => risk === "avoid" || risk === "high" },
   { id: "check", label: "Ask first", match: (risk) => risk === "caution" || risk === "unknown" },
@@ -34,6 +33,7 @@ export function ResultPage() {
   const navigate = useNavigate();
   const { analyses, removeAnalysis, profile, notify } = useApp();
   const [filter, setFilter] = useState<Filter>("all");
+  const [deleting, setDeleting] = useState(false);
   const analysis = analyses.find((item) => item.id === id);
 
   if (!analysis) {
@@ -53,12 +53,15 @@ export function ResultPage() {
 
   const current = FILTERS.find((item) => item.id === filter) ?? FILTERS[0];
   const dishes = analysis.dishes.filter((dish) => current.match(dish.risk));
-  const firstDanger = analysis.dishes.findIndex((dish) => dish.risk === "avoid" || dish.risk === "high");
-  const topDishId = firstDanger >= 0 ? analysis.dishes[firstDanger].id : undefined;
 
   const deleteReading = async () => {
-    await removeAnalysis(analysis.id);
-    navigate("/");
+    setDeleting(true);
+    try {
+      await removeAnalysis(analysis.id);
+      navigate("/");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -77,9 +80,10 @@ export function ResultPage() {
             type="button"
             className="icon-btn"
             aria-label="Delete this reading"
+            disabled={deleting}
             onClick={() => void deleteReading()}
           >
-            <Trash2 />
+            {deleting ? <span className="spinner" /> : <Trash2 />}
           </button>
         </div>
       </div>
@@ -87,14 +91,12 @@ export function ResultPage() {
       <header>
         <div className="eyebrow">{analysis.cuisine} · {analysis.menuLanguage}</div>
         <h1 style={{ fontSize: "clamp(1.8rem, 4.4vw, 2.6rem)" }}>{analysis.title}</h1>
-        <div className="wrap-row" style={{ marginTop: 10 }}>
-          <SourceChip source={analysis.source} suffix={analysis.model} />
+        <div className="wrap-row" style={{ marginTop: 10, gap: 8 }}>
+          <SourceChip source={analysis.source} />
           <span className="chip chip-quiet">
             <Clock />
-            {analysis.latencyMs.toLocaleString()} ms
+            {relativeTime(analysis.createdAt)}
           </span>
-          <span className="chip chip-quiet">{modeLabel(analysis.mode)}</span>
-          <span className="chip chip-quiet">{relativeTime(analysis.createdAt)}</span>
         </div>
       </header>
 
@@ -164,7 +166,7 @@ export function ResultPage() {
             );
           })}
         </div>
-        <span className="tiny muted">Tap any dish for evidence and questions</span>
+        <span className="tiny muted">Tap any dish for evidence and questions to ask the kitchen.</span>
       </div>
 
       <div className="stack-sm">
@@ -178,12 +180,7 @@ export function ResultPage() {
           </div>
         ) : (
           dishes.map((dish) => (
-            <DishCard
-              key={dish.id}
-              dish={dish}
-              cuisineLabel={analysis.cuisine}
-              defaultOpen={dish.id === topDishId}
-            />
+            <DishCard key={dish.id} dish={dish} cuisineLabel={analysis.cuisine} />
           ))
         )}
       </div>

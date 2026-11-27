@@ -19,6 +19,8 @@ export function SharedCardPage() {
     let cancelled = false;
     void getSharedCard(token).then((value) => {
       if (!cancelled) setCard(value);
+    }).catch(() => {
+      if (!cancelled) setCard(null);
     });
     return () => {
       cancelled = true;
