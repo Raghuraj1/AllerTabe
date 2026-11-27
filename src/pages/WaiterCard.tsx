@@ -106,10 +106,12 @@ export function WaiterCardPage() {
     if (!card || sharing) return;
     setSharing(true);
     try {
-      const token =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID().replace(/-/g, "")
-          : Math.random().toString(36).slice(2) + Date.now().toString(36);
+      if (typeof crypto === "undefined" || !("randomUUID" in crypto)) {
+        notify("Cannot create a secure share link in this browser.", "error");
+        setSharing(false);
+        return;
+      }
+      const token = crypto.randomUUID().replace(/-/g, "");
       await createSharedCard(
         {
           token,

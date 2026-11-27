@@ -1,13 +1,6 @@
 import { useState } from "react";
-import {
-  Bookmark,
-  ChevronDown,
-  CircleHelp,
-  Send,
-  Sparkles,
-  TriangleAlert
-} from "lucide-react";
-import { RiskBadge, ConfidenceMeter } from "./badges";
+import { Bookmark, ChevronDown, CircleHelp, Send, Sparkles, TriangleAlert } from "lucide-react";
+import { RiskBadge } from "./badges";
 import { SourceChip } from "./Layout";
 import { ALLERGEN_BY_ID } from "../domain/allergens";
 import { riskExplanation } from "../domain/riskEngine";
@@ -21,14 +14,6 @@ interface Props {
   defaultOpen?: boolean;
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  name: "dish name",
-  description: "menu text",
-  ingredient: "ingredient",
-  cuisine: "recipe prior",
-  ai: "model"
-};
-
 export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
   const { profile, device, online, config, saved, toggleSaved, notify } = useApp();
   const [open, setOpen] = useState(defaultOpen);
@@ -38,6 +23,14 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
 
   const isSaved = saved.some((item) => item.id === dish.id);
   const allergenNames = [...new Set(dish.matched.map((match) => match.allergen))];
+
+  const reason =
+    dish.matched.length > 0
+      ? dish.matched
+          .slice(0, 3)
+          .map((match) => `${ALLERGEN_BY_ID[match.allergen]?.emoji ?? ""} ${match.term}`)
+          .join(", ")
+      : "No flagged ingredients";
 
   const ask = async () => {
     const text = question.trim();
@@ -84,22 +77,12 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
       >
         <span className="risk-rail" aria-hidden="true" />
         <span className="dish-main">
-          <span className="dish-name">
+          <span className="dish-name" style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
             {dish.name}
             {dish.section ? <span className="chip chip-quiet">{dish.section}</span> : null}
+            <RiskBadge risk={dish.risk} className="risk-badge--prominent" />
           </span>
-          <span className="dish-desc">{dish.description || "No description on the menu."}</span>
-          <span className="wrap-row" style={{ marginTop: 9 }}>
-            <RiskBadge risk={dish.risk} />
-            {dish.matched.length > 0 ? (
-              <span className="chip chip-quiet">
-                {dish.matched.length} {dish.matched.length === 1 ? "match" : "matches"}
-              </span>
-            ) : null}
-            {dish.hiddenRisks.length > 0 ? (
-              <span className="chip chip-saffron">{dish.hiddenRisks.length} hidden risk</span>
-            ) : null}
-          </span>
+          <span className="dish-desc" style={{ marginTop: 2 }}>{reason}</span>
         </span>
         <ChevronDown
           width={18}
@@ -133,7 +116,7 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
                   >
                     <span aria-hidden="true">{ALLERGEN_BY_ID[match.allergen]?.emoji}</span>
                     <strong style={{ fontWeight: 600 }}>{match.term}</strong>
-                    <span style={{ opacity: 0.72 }}>· {SOURCE_LABEL[match.source] ?? match.source}</span>
+                    <span style={{ opacity: 0.72 }}>· {match.source}</span>
                   </span>
                 ))}
               </div>
@@ -182,13 +165,6 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
             </div>
           ) : null}
 
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <ConfidenceMeter value={dish.confidence} />
-            <span className="tiny muted">
-              Allergens in play: {allergenNames.map((id) => ALLERGEN_BY_ID[id]?.short ?? id).join(", ") || "none"}
-            </span>
-          </div>
-
           <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
             <input
               className="input"
@@ -228,7 +204,6 @@ export function DishCard({ dish, cuisineLabel, defaultOpen = false }: Props) {
               <Bookmark fill={isSaved ? "currentColor" : "none"} />
               {isSaved ? "Saved" : "Save this dish"}
             </button>
-            <span className="tiny muted">Risk score {dish.riskScore}/100</span>
           </div>
         </div>
       ) : null}

@@ -760,6 +760,17 @@ svg {
   height: 13px;
 }
 
+.risk-badge--prominent {
+  font-size: 0.86rem;
+  padding: 6px 12px 6px 10px;
+  gap: 8px;
+}
+
+.risk-badge--prominent svg {
+  width: 15px;
+  height: 15px;
+}
+
 .risk-rail {
   width: 4px;
   border-radius: 4px;

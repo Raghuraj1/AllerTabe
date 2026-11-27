@@ -15,10 +15,18 @@ const ICONS = {
   unknown: CircleHelp
 } as const;
 
-export function RiskBadge({ risk, label }: { risk: RiskLevel; label?: string }) {
+export function RiskBadge({
+  risk,
+  label,
+  className
+}: {
+  risk: RiskLevel;
+  label?: string;
+  className?: string;
+}) {
   const Icon = ICONS[risk];
   return (
-    <span className="risk-badge" data-risk={risk}>
+    <span className={`risk-badge ${className ?? ""}`} data-risk={risk}>
       <Icon />
       {label ?? riskLabel(risk)}
     </span>

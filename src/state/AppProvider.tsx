@@ -336,6 +336,20 @@ function normaliseSavedList(value: unknown): SavedDish[] {
   );
 }
 
+/** Map SDK/auth errors to user-safe messages that never leak internals. */
+function sanitizeError(error: unknown, fallback: string): string {
+  if (error instanceof Error) {
+    const msg = error.message.toLowerCase();
+    if (msg.includes("network") || msg.includes("fetch")) return "Network error. Check your connection.";
+    if (msg.includes("permission") || msg.includes("unauthorized")) return "You are not authorised for this action.";
+    if (msg.includes("quota") || msg.includes("limit")) return "Service limit reached. Try again later.";
+    if (msg.includes("app check") || msg.includes("recaptcha")) return "Security check failed. Refresh and try again.";
+    if (msg.includes("firebase")) return "Firebase error. Check your configuration.";
+    return fallback;
+  }
+  return fallback;
+}
+
 export interface ToastMessage {
   id: number;
   message: string;
@@ -614,7 +628,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await refreshDevice();
       notify("On-device model is ready. Menus stay on this device.", "success");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not prepare the on-device model.", "error");
+      notify(sanitizeError(error, "Could not prepare the on-device model."), "error");
       await refreshDevice();
     } finally {
       setDeviceBusy(false);
@@ -642,7 +656,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (nextAnalyses.length) setAnalyses(nextAnalyses);
       if (nextSaved.length) applySaved(nextSaved);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Google sign-in failed.", "error");
+      notify(sanitizeError(error, "Google sign-in failed."), "error");
     } finally {
       setGoogleBusy(false);
     }
@@ -655,7 +669,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAnonymous(true);
       notify("Signed out.", "success");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not sign out.", "error");
+      notify(sanitizeError(error, "Could not sign out."), "error");
     }
   }, [notify]);
 
