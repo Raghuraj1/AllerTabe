@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// AllerTable never uploads menu photos or profile data to Cloud Storage.
+// Inference requests carry images in memory only, so no client access is
+// granted here. Keep this locked unless a future feature explicitly needs it.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "allertable",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AllerTable — travel-safe dining for people with food allergies. Hybrid on-device + cloud AI with Firebase AI Logic.",
+  "license": "Apache-2.0",
+  "author": "AllerTable contributors",
+  "keywords": [
+    "food-allergy",
+    "travel",
+    "pwa",
+    "firebase",
+    "firebase-ai-logic",
+    "gemini-nano",
+    "react"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/allertable.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/allertable/issues"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:debug": "tsc --noEmit && vite build --sourcemap",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "lucide-react": "^1.80.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

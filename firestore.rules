@@ -1,0 +1,186 @@
+rules_version = '2';
+
+// AllerTable — least-privilege data access.
+//
+// Data model:
+//   users/{uid}                                  profile (owner only)
+//   users/{uid}/analyses/{analysisId}            menu analyses (owner only)
+//   users/{uid}/saved/{dishId}                   saved dishes (owner only)
+//   users/{uid}/trips/current                    current trip (owner only)
+//   sharedCards/{token}                          bearer-capability waiter card
+//
+// There is no collection-group query access anywhere, so a signed-in user can
+// never list or read another user's documents.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isEpochMillis(value) {
+      return value is number && value >= 0;
+    }
+
+    // ── users/{uid} ─────────────────────────────────────────────────────────
+    // The profile document and every subcollection are scoped to the path uid,
+    // and the path uid must equal the authenticated uid. This blocks ownerUid
+    // spoofing and cross-user reads/writes.
+    match /users/{uid} {
+      function profileData() {
+        return request.resource.data;
+      }
+
+      function validProfile() {
+        let d = profileData();
+        return d.keys().hasAll([
+            'id', 'displayName', 'allergens', 'otherAvoid', 'privacyMode',
+            'cardLanguages', 'emergencyContact', 'onboardingComplete',
+            'createdAt', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'id', 'displayName', 'allergens', 'otherAvoid', 'privacyMode',
+            'cardLanguages', 'emergencyContact', 'onboardingComplete',
+            'createdAt', 'updatedAt'
+          ])
+          && isText(d.id, 128)
+          && isText(d.displayName, 120)
+          && d.allergens is list
+          && d.allergens.size() <= 30
+          && isText(d.otherAvoid, 500)
+          && d.privacyMode in ['strict', 'balanced', 'cloud']
+          && d.cardLanguages is list
+          && d.cardLanguages.size() <= 12
+          && d.emergencyContact is map
+          && d.emergencyContact.keys().hasOnly(['name', 'phone'])
+          && isText(d.emergencyContact.get('name', ''), 120)
+          && isText(d.emergencyContact.get('phone', ''), 40)
+          && d.onboardingComplete is bool
+          && isEpochMillis(d.createdAt)
+          && isEpochMillis(d.updatedAt);
+      }
+
+      function validAnalysis() {
+        let d = request.resource.data;
+        return d.keys().size() <= 32
+          && isText(d.id, 128)
+          && isEpochMillis(d.createdAt)
+          && isText(d.get('title', ''), 200)
+          && d.get('dishes', []) is list
+          && d.get('dishes', []).size() <= 60;
+      }
+
+      function validSaved() {
+        let d = request.resource.data;
+        return d.keys().size() <= 16
+          && isText(d.id, 128)
+          && isEpochMillis(d.createdAt)
+          && isText(d.get('name', ''), 200)
+          && isText(d.get('cuisine', ''), 120)
+          && isText(d.get('restaurant', ''), 160)
+          && isText(d.get('notes', ''), 1000);
+      }
+
+      function validTrip() {
+        let d = request.resource.data;
+        return d.keys().size() <= 16
+          && isText(d.id, 128)
+          && isEpochMillis(d.updatedAt)
+          && isText(d.get('destination', ''), 120)
+          && (d.get('plan', null) == null || d.get('plan', null) is map);
+      }
+
+      function validChild(collection) {
+        return (collection == 'analyses' && validAnalysis())
+          || (collection == 'saved' && validSaved())
+          || (collection == 'trips' && validTrip());
+      }
+
+      allow get, list: if isOwner(uid);
+
+      allow create, update: if isOwner(uid) && validProfile();
+
+      allow delete: if isOwner(uid);
+
+      // One level of subcollections only. Deeper paths match no rule and are
+      // denied by default.
+      match /{collection}/{docId} {
+        allow get, list: if isOwner(uid);
+
+        allow create, update: if isOwner(uid) && validChild(collection);
+
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ── sharedCards/{token} ─────────────────────────────────────────────────
+    // A waiter card is a bearer capability: knowing the high-entropy token is
+    // required to read it, so unauthenticated GET is intentional. Cards can
+    // never be listed or enumerated, expire automatically, and only the creator
+    // may update (without extending the lifetime) or delete.
+    match /sharedCards/{token} {
+      function validCardFields() {
+        let d = request.resource.data;
+        return d.keys().hasOnly([
+            'token', 'ownerUid', 'language', 'languageLabel', 'title',
+            'lines', 'allergens', 'createdAt', 'expiresAt'
+          ])
+          && isText(d.token, 64)
+          && d.token.size() >= 24
+          && d.token.matches('^[A-Za-z0-9_-]+$')
+          && d.token == token
+          && isText(d.ownerUid, 128)
+          && d.ownerUid == request.auth.uid
+          && isText(d.language, 16)
+          && isText(d.languageLabel, 60)
+          && isText(d.title, 160)
+          && d.lines is list
+          && d.lines.size() >= 1
+          && d.lines.size() <= 24
+          && d.allergens is list
+          && d.allergens.size() <= 30
+          && isEpochMillis(d.createdAt)
+          && isEpochMillis(d.expiresAt);
+      }
+
+      // Expired cards are unreadable, even with a valid token. There is no
+      // `list` rule, so a query can never enumerate cards.
+      allow get: if resource != null
+        && resource.data.expiresAt is number
+        && resource.data.expiresAt > request.time.toMillis();
+
+      allow list: if false;
+
+      allow create: if signedIn()
+        && validCardFields()
+        && request.resource.data.expiresAt > request.time.toMillis()
+        // Hard ceiling: a card can never outlive 90 days, whatever the client asks.
+        && request.resource.data.expiresAt <= request.time.toMillis() + 7776000000;
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && validCardFields()
+        // Ownership, identity and creation time are immutable.
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.createdAt == resource.data.createdAt
+        // A creator may shorten a card's life but never extend it.
+        && request.resource.data.expiresAt <= resource.data.expiresAt
+        && request.resource.data.expiresAt > request.time.toMillis();
+
+      allow delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Everything else is denied by default.
+  }
+}

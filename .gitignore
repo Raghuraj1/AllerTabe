@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+.env.local
+# Test and coverage output
+coverage/
+.nyc_output/
+
+# Local tooling and caches
+.cache/
+.eslintcache
+.firebase/
+*.local
+
+# Logs
+*.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

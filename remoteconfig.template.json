@@ -1,0 +1,19 @@
+{
+  "parameters": {
+    "cloud_model": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" }
+    },
+    "max_ondevice_chars": {
+      "defaultValue": { "value": "4500" }
+    },
+    "feature_trip_planner": {
+      "defaultValue": { "value": "true" }
+    },
+    "feature_waiter_card": {
+      "defaultValue": { "value": "true" }
+    },
+    "demo_banner": {
+      "defaultValue": { "value": "false" }
+    }
+  }
+}

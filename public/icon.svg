@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AllerTable">
+  <rect width="512" height="512" rx="116" fill="#123a2b"/>
+  <circle cx="256" cy="262" r="142" fill="none" stroke="#fbf7ed" stroke-width="18"/>
+  <circle cx="256" cy="262" r="98" fill="none" stroke="#e9a23b" stroke-width="10" stroke-dasharray="10 16" stroke-linecap="round"/>
+  <path d="M196 300l42 42 84-106" fill="none" stroke="#fbf7ed" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="120" r="14" fill="#e9a23b"/>
+</svg>
