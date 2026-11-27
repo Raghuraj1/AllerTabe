@@ -164,6 +164,7 @@ export function ProfilePage() {
                   id="contact-phone"
                   className="input"
                   inputMode="tel"
+                  pattern="[+0-9\s\-()]{7,}"
                   placeholder="+44 …"
                   value={profile.emergencyContact.phone}
                   onChange={(event) =>

@@ -54,6 +54,10 @@ export function SettingsPage() {
 
   const [confirmReset, setConfirmReset] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const appCheckKey = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
   const initError = firebaseInitError();
   const warnings = firebaseWarnings();
@@ -163,7 +167,11 @@ export function SettingsPage() {
                   Link a Google account
                 </button>
               ) : (
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => void signOutCurrent()}>
+                <button type="button" className="btn btn-outline btn-sm" disabled={signingOut} onClick={() => {
+                  setSigningOut(true);
+                  void signOutCurrent().finally(() => setSigningOut(false));
+                }}>
+                  {signingOut ? <span className="spinner" /> : null}
                   Sign out
                 </button>
               )}
@@ -220,8 +228,11 @@ export function SettingsPage() {
                 {deviceBusy ? <span className="spinner" /> : <Sparkles />}
                 {deviceBusy ? "Preparing…" : "Prepare on-device model"}
               </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void refreshDevice()}>
-                <RefreshCw />
+              <button type="button" className="btn btn-ghost btn-sm" disabled={refreshing} onClick={() => {
+                setRefreshing(true);
+                void refreshDevice().finally(() => setRefreshing(false));
+              }}>
+                {refreshing ? <span className="spinner" /> : <RefreshCw />}
                 Re-check
               </button>
             </div>
@@ -265,13 +276,21 @@ export function SettingsPage() {
             </div>
 
             <div className="row wrap-row" style={{ marginTop: 16 }}>
-              <button type="button" className="btn btn-outline btn-sm" onClick={exportData}>
+              <button type="button" className="btn btn-outline btn-sm" disabled={exporting} onClick={() => {
+                setExporting(true);
+                exportData();
+                setExporting(false);
+              }}>
                 <Download />
                 Export JSON
               </button>
               {confirmReset ? (
                 <>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={resetDemo}>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={resetting} onClick={() => {
+                    setResetting(true);
+                    resetDemo();
+                    setResetting(false);
+                  }}>
                     <Trash2 />
                     Yes, erase everything
                   </button>

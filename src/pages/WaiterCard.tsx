@@ -41,6 +41,7 @@ export function WaiterCardPage() {
   const [sharing, setSharing] = useState(false);
   const [sharedUrl, setSharedUrl] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [copying, setCopying] = useState(false);
   const latest = useRef(0);
 
   const meta = LANGUAGE_BY_CODE[language] ?? LANGUAGE_BY_CODE.en;
@@ -94,19 +95,22 @@ export function WaiterCardPage() {
   const card = generated?.card;
 
   const copyText = async () => {
-    if (!card) return;
-    const payload = [
-      card.title,
-      "",
-      ...card.lines,
-      "",
-      "— AllerTable"
-    ].join("\n");
+    if (!card || copying) return;
+    setCopying(true);
     try {
+      const payload = [
+        card.title,
+        "",
+        ...card.lines,
+        "",
+        "— AllerTable"
+      ].join("\n");
       await navigator.clipboard.writeText(payload);
       notify("Card text copied. Paste it into any message.", "success");
     } catch {
       notify("Copy is blocked in this browser. Select the text instead.", "warning");
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -291,8 +295,8 @@ export function WaiterCardPage() {
                 <Printer />
                 Print
               </button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => void copyText()} disabled={!card}>
-                <Copy />
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => void copyText()} disabled={!card || copying}>
+                {copying ? <span className="spinner" /> : <Copy />}
                 Copy text
               </button>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => void share()} disabled={!card || sharing}>

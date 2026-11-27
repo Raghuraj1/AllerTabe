@@ -10,6 +10,7 @@ export function SharedCardPage() {
   const { token } = useParams<{ token: string }>();
   const [card, setCard] = useState<SharedCard | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -69,12 +70,16 @@ export function SharedCardPage() {
   const expired = card.expiresAt < Date.now();
 
   const copy = async () => {
+    if (copying) return;
+    setCopying(true);
     try {
       await navigator.clipboard.writeText([card.title, "", ...card.lines].join("\n"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
       setCopied(false);
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -134,8 +139,8 @@ export function SharedCardPage() {
                 <Printer />
                 Print
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => void copy()}>
-                <Copy />
+              <button type="button" className="btn btn-outline" onClick={() => void copy()} disabled={copying}>
+                {copying ? <span className="spinner" /> : <Copy />}
                 {copied ? "Copied" : "Copy text"}
               </button>
             </div>

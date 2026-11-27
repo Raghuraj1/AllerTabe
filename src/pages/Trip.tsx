@@ -29,6 +29,8 @@ export function TripPage() {
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<InferenceSource | null>(null);
   const [model, setModel] = useState("");
+  const [savingOffline, setSavingOffline] = useState(false);
+  const [copyingPhrases, setCopyingPhrases] = useState(false);
 
   const plan = trip.plan;
   const days = tripDays(start, end);
@@ -40,6 +42,10 @@ export function TripPage() {
     if (busy) return;
     if (destination.trim().length < 2) {
       notify("Add a destination first.", "warning");
+      return;
+    }
+    if (start && end && end < start) {
+      notify("Leave date must be after arrive date.", "warning");
       return;
     }
     setBusy(true);
@@ -81,19 +87,27 @@ export function TripPage() {
   };
 
   const saveOffline = async () => {
-    await markOfflineReady();
+    setSavingOffline(true);
+    try {
+      await markOfflineReady();
+    } finally {
+      setSavingOffline(false);
+    }
   };
 
   const copyPhrases = async () => {
-    if (!plan) return;
-    const text = plan.phrases
-      .map((phrase) => `${phrase.text}\n(${phrase.pronunciation}) — ${phrase.english}`)
-      .join("\n\n");
+    if (!plan || copyingPhrases) return;
+    setCopyingPhrases(true);
     try {
+      const text = plan.phrases
+        .map((phrase) => `${phrase.text}\n(${phrase.pronunciation}) — ${phrase.english}`)
+        .join("\n\n");
       await navigator.clipboard.writeText(`${plan.destination}\n\n${text}`);
       notify("Phrases copied. They work without a network.", "success");
     } catch {
       notify("Copy is blocked here. Select the phrases manually.", "warning");
+    } finally {
+      setCopyingPhrases(false);
     }
   };
 
@@ -148,7 +162,7 @@ export function TripPage() {
               </div>
               <div className="field">
                 <label htmlFor="end">Leave</label>
-                <input id="end" type="date" className="input" value={end} onChange={(event) => setEnd(event.target.value)} />
+                <input id="end" type="date" className="input" value={end} min={start} onChange={(event) => setEnd(event.target.value)} />
               </div>
             </div>
 
@@ -224,8 +238,8 @@ export function TripPage() {
               <div>
                 <div className="row-between" style={{ marginBottom: 8 }}>
                   <div className="card-title">Point-and-say phrases</div>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyPhrases()}>
-                    <Copy />
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={copyingPhrases} onClick={() => void copyPhrases()}>
+                    {copyingPhrases ? <span className="spinner" /> : <Copy />}
                     Copy all
                   </button>
                 </div>
@@ -257,10 +271,11 @@ export function TripPage() {
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() => void saveOffline()}
-                  disabled={trip.offlineReady}
+                  disabled={trip.offlineReady || savingOffline}
                 >
                   <DownloadCloud />
-                  {trip.offlineReady ? "Saved offline" : "Save offline pack"}
+                  {savingOffline ? <span className="spinner" /> : null}
+                  {trip.offlineReady ? "Saved offline" : savingOffline ? "Saving…" : "Save offline pack"}
                 </button>
                 <Link className="btn btn-outline btn-sm" to={`/card?lang=${cardLanguage}`}>
                   <Languages />
